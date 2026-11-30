@@ -33,4 +33,10 @@ Full stack example: a simple social network application using TypeDB
 ****
 Persist AI agent state and long-term memory with the TypeDB plugin for LangGraph
 ****
+
+.xref:{page-version}@guides::integrations/vercel.adoc[]
+[.clickable]
+****
+Access TypeDB from a Next.js app deployed on Vercel
+****
 --
