@@ -6,14 +6,14 @@ This guide shows how to query TypeDB Cloud from a Next.js app deployed on Vercel
 
 - Node.js 22 or later
 - A Vercel account
-- A TypeDB Cloud cluster. A free cluster is enough: [sign up](https://cloud.typedb.com) and create one.
+- A TypeDB Cloud cluster. A free cluster is enough: https://cloud.typedb.com[sign up] and create one.
 
 From the cluster page in TypeDB Cloud, note down:
 
 - the cluster's **HTTP address**, for example `https://<cluster>.cloud.typedb.com:8000`
 - a **username** and **password**, which you will set after creating the cluster
 
-The finished app is in [typedb-examples/vercel](https://github.com/typedb/typedb-examples/tree/master/vercel). It's a small directory of people and the topics they're interested in. If you want an explanation of the source code, keep reading. Otherwise, to get straight to running the app skip to [Step 7](#step-7:-deploy-typedb).
+The finished app is in https://github.com/typedb/typedb-examples/tree/master/vercel[typedb-examples/vercel]. It's a small directory of people and the topics they're interested in. If you want an explanation of the source code, keep reading. Otherwise, to get straight to running the app skip to [Step 7](#step-7:-deploy-typedb).
 
 == Step 1: Create the project
 
