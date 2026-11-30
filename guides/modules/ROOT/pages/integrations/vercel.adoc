@@ -46,13 +46,22 @@ The data model has people, topics, and an `interest` relation that connects them
 ----
 #!test[schema]
 define
-  attribute name, value string;
-  attribute created-at, value datetime;
-  entity person, owns name @key, owns created-at;
-  entity topic, owns name @key;
-  relation interest, relates fan, relates subject;
-  person plays interest:fan;
-  topic plays interest:subject;
+
+attribute name, value string;
+attribute created-at, value datetime;
+
+entity person,
+  owns name @key,
+  owns created-at,
+  plays interest:fan;
+
+entity topic,
+  owns name @key,
+  plays interest:subject;
+
+relation interest,
+  relates fan,
+  relates subject;
 ----
 
 `@key` makes `name` unique, so TypeDB rejects a second person with the same name.You'll use that to handle duplicates in [Step 5](#step-5-write-from-a-server-action).
@@ -76,7 +85,7 @@ All TypeDB access goes through one server-only module, `lib/typedb.ts`. It creat
 [source,typescript]
 ----
 import {
-  TypeDBHttpDriver, isApiErrorResponse,
+  TypeDBHttpDriver, isApiError, isApiErrorResponse,
   type ApiResponse, type ConceptDocument, type GivenRows,
 } from "@typedb/driver-http";
 
@@ -100,14 +109,21 @@ export function getDriver(): TypeDBHttpDriver {
 }
 
 export function unwrap<T extends {} | null>(res: ApiResponse<T>): T {
-  if (isApiErrorResponse(res)) throw new Error(res.err?.message ?? JSON.stringify(res.err));
+  if (isApiErrorResponse(res)) throw res.err;
   return res.ok;
+}
+
+export function errorMessage(e: unknown): string {
+  return isApiError(e) || e instanceof Error ? e.message : String(e);
 }
 ----
 
 The driver is a module-scope singleton. A warm function instance reuses it along with its token, so each cold start signs in once and later requests don't.
 
-Driver methods don't throw on a server error. They return either `{ ok }` or `{ err, status }`, and `unwrap` turns an error response into a thrown `Error`, which makes the rest of the code simpler.
+Driver methods don't throw on a server error. They return either `{ ok }` or `{ err, status }`.
+`unwrap` throws the error as it is, an object with a `code` (such as `CNT9`) and a `message`, which makes the rest of the code simpler.
+To handle a specific error, catch it with the driver's `isApiError` and check `e.code`.
+Because the error isn't an `Error`, `errorMessage` reads the message from either kind.
 
 TypeDB Cloud uses publicly trusted TLS certificates, so you don't need any `tls` options.
 
@@ -175,24 +191,29 @@ Use `writeAll` when several queries must commit together or not at all. If any q
 
 [source,typescript]
 ----
-import { read } from "@/lib/typedb";
+import { errorMessage, read } from "@/lib/typedb";
 
 export const dynamic = "force-dynamic";
 
 type Person = { name: string; topics: { name: string }[] };
 
 export default async function Home() {
-  const people = (await read(`
-    match $p isa person, has name $n;
-    sort $n;
-    fetch {
-      "name": $n,
-      "topics": [
-        match interest (fan: $p, subject: $t);
-        fetch { "name": $t.name };
-      ]
-    };
-  `)) as Person[];
+  let people: Person[];
+  try {
+    people = (await read(`
+      match $p isa person, has name $n;
+      sort $n;
+      fetch {
+        "name": $n,
+        "topics": [
+          match interest (fan: $p, subject: $t);
+          fetch { "name": $t.name };
+        ]
+      };
+    `)) as Person[];
+  } catch (e) {
+    return <pre>{errorMessage(e)}</pre>;
+  }
 
   return (
     <ul>
@@ -227,6 +248,7 @@ Server actions run on the server, so a form can call one without an API route of
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { isApiError } from "@typedb/driver-http";
 import { writeAll } from "@/lib/typedb";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -255,7 +277,7 @@ export async function addPerson(name: string, topics: string[]): Promise<ActionR
         : []),
     ]);
   } catch (e) {
-    if (e instanceof Error && e.message.includes("[CNT9]")) return { ok: false, error: `"${name}" already exists.` };
+    if (isApiError(e) && e.code === "CNT9") return { ok: false, error: `"${name}" already exists.` };
     console.error(e);
     return { ok: false, error: "Could not save to TypeDB." };
   }
