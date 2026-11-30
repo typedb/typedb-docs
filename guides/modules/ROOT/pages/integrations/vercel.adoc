@@ -44,6 +44,7 @@ The data model has people, topics, and an `interest` relation that connects them
 
 [source,typeql]
 ----
+#!test[schema]
 define
   attribute name, value string;
   attribute created-at, value datetime;
@@ -60,6 +61,7 @@ You'll also want some starting data. `typedb/seed.tql` inserts a few people and 
 
 [source,typeql]
 ----
+#!test[write]
 insert
   $ada isa person, has name "Ada", has created-at 2025-01-10T09:00:00;
   $compilers isa topic, has name "Compilers";
