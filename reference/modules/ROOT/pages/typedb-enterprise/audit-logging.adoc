@@ -132,8 +132,7 @@ The fields always come in the order below, and a field with no value is left out
 
 | `reason`
 | `transaction` `close`
-| Why a transaction was closed without a close request: `connectionEnd`, `requestFailure`, `timeout`, `shutdown`, or `serverStateChange`. +
-`connectionEnd` is the usual close over gRPC, where the drivers close a transaction by ending its stream.
+| Why a transaction was closed without the client closing it: `connectionEnd` (the client's connection ended while the transaction was open), `requestFailure`, `timeout`, `shutdown`, or `serverStateChange`.
 
 | `endpoint`
 | Operations
@@ -192,7 +191,7 @@ A failed login, and an HTTP request with a rejected token:
 {"timestamp":"2026-12-01T13:13:38.526968Z","deploymentId":"my-cluster","replicaId":1,"category":"authentication","event":"token","stage":"ended","outcome":"failure","endpoint":"http","clientAddress":"10.0.1.15:54138","operationId":"4e41dc36-5f01-4cec-8d4d-fb7afcd95572","durationMicros":94,"error":{"code":"AUT3","message":"[AUT3] Invalid token supplied.\n[HSR9] Authentication error."}}
 ----
 
-A transaction closed by the end of its gRPC stream, as when a driver closes it:
+A transaction closed because the connection of its client ended:
 
 [source,json]
 ----

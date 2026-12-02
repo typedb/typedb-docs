@@ -18,7 +18,7 @@
 ** xref:{page-version}@reference::typedb-2-vs-3/diff.adoc[]
 ** xref:{page-version}@reference::typedb-2-vs-3/process.adoc[]
 
-* xref:{page-version}@reference::typedb-cluster/index.adoc[]
-** xref:{page-version}@reference::typedb-cluster/administration.adoc[]
-** xref:{page-version}@reference::typedb-cluster/drivers.adoc[]
-** xref:{page-version}@reference::typedb-cluster/audit-logging.adoc[]
+* xref:{page-version}@reference::typedb-enterprise/index.adoc[]
+** xref:{page-version}@reference::typedb-enterprise/operating-clusters.adoc[]
+** xref:{page-version}@reference::typedb-enterprise/connecting-to-clusters.adoc[]
+** xref:{page-version}@reference::typedb-enterprise/audit-logging.adoc[]

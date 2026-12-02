@@ -193,7 +193,7 @@ Only errors associated with a specific database are reported here. Error codes c
 
 === Audit logging (TypeDB Enterprise)
 
-A TypeDB Enterprise server with audit logging enabled also exposes the `audit_*` metrics described in xref:{page-version}@reference::typedb-cluster/audit-logging.adoc#_monitoring[Audit logging: monitoring].
+A TypeDB Enterprise server with audit logging enabled also exposes the `audit_*` metrics described in xref:{page-version}@reference::typedb-enterprise/audit-logging.adoc#_monitoring[Audit logging: monitoring].
 
 [#_sensitive_fields]
 == Sensitive fields
