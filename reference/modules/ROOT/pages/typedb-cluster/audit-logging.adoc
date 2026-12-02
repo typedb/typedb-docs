@@ -75,12 +75,11 @@ Every record names its event in two fields, `category` and `event`.
 |===
 
 Passwords and access tokens are never recorded.
-Query text can contain sensitive data: set `audit.query-text` to `false` to leave it out.
+Query text and error messages can contain sensitive data: set `audit.query-text` to `false` to leave both out.
 
 === Started and ended records
 
-An operation is recorded twice: when it starts (`"stage":"started"`), and when it ends (`"stage":"ended"`), with its outcome, its duration, and its error if it failed.
-The two records share an `operationId`.
+An operation is recorded twice, when it starts and when it ends, in two records that share an `operationId`:
 
 [source,json]
 ----
@@ -90,14 +89,12 @@ The two records share an `operationId`.
 
 The records read as follows:
 
-* An operation with a `started` record ran, or was about to run. Its `ended` record says how it went.
-* An operation with only an `ended` record did not run: for example, a query that could not be parsed, or a request with a rejected token. If it has a query text, the text is in that record.
-* A `started` record without an `ended` one means that the server stopped abruptly while the operation was running, or that the `ended` record was lost (see <<_failures>>).
-* The `server` events `start` and `stop` have a single record each, with no `stage`.
+* An operation with a `started` record ran, or was about to run.
+* An operation with only an `ended` record did not run: for example, a query that could not be parsed, or a request with a rejected token.
+* A `started` record without an `ended` one means that the server stopped abruptly while the operation was running, or that the `ended` record could not be written.
 * The outcome is the outcome on the server. A write query whose transaction is closed while its answers are being sent is a `success`: the write was applied, although the client receives an error instead of the answers.
-* A committed transaction has a `commit` record and no `close` record. A transaction that ends in any other way has a `close` record; when the client did not send a close request, the record says why in `reason`.
-* A one-shot query over HTTP (`/query`) has only its `query` records: no `transactionId`, and no `transaction` records, even when it commits. A failed commit is the failure of the query.
-* An operation that is refused before it runs can lack context: for example, a query on a transaction that is already closed has no `database`.
+* A committed transaction has a `commit` record and no `close` record. A transaction that ends in any other way has a `close` record.
+* A one-shot query over HTTP (`/query`) has only its `query` records: no `transactionId`, and no `transaction` records, even when it commits.
 
 [#_records]
 == Record format
@@ -111,7 +108,7 @@ The fields always come in the order below, and a field with no value is left out
 
 | `timestamp`
 | All records
-| The time the record was made, in UTC with microseconds.
+| UTC time, with microseconds.
 
 | `deploymentId`
 | All records
@@ -123,34 +120,32 @@ The fields always come in the order below, and a field with no value is left out
 
 | `category`, `event`
 | All records
-| What happened: see <<_events>>.
+| See <<_events>>.
 
 | `stage`
 | Operations
-| `started` or `ended`.
+| `started` or `ended`. The `server` events `start` and `stop` are single records without it.
 
 | `outcome`
 | `ended` records, `server` `start` and `stop`
-| `success`, `failure`, or `abandoned`. +
-`abandoned` means that the server does not know the outcome: the client went away, or the server was stopping. Over HTTP, an operation is recorded as abandoned when its client disconnects while it runs, even if it completed.
+| `success`, `failure`, or `abandoned`: the server does not know the outcome, because the client went away or the server was stopping.
 
 | `reason`
 | `transaction` `close`
-| Why the server closed a transaction without a close request: `connectionEnd`, `requestFailure`, `timeout`, `shutdown`, or `serverStateChange`. +
-`connectionEnd` is the usual close over gRPC: the drivers close a transaction by ending its stream, so it does not by itself mean a lost connection.
+| Why a transaction was closed without a close request: `connectionEnd`, `requestFailure`, `timeout`, `shutdown`, or `serverStateChange`. +
+`connectionEnd` is the usual close over gRPC, where the drivers close a transaction by ending its stream.
 
 | `endpoint`
 | Operations
-| Where the request came from: `grpc`, `http`, or `admin` (the admin tool).
+| `grpc`, `http`, or `admin` (the admin tool).
 
 | `clientAddress`
 | `grpc` and `http` operations
-| The address the connection came from. Behind a proxy or a load balancer, this is the proxy's address.
+| The address the connection came from: behind a proxy or a load balancer, the proxy's address.
 
 | `user`
 | Operations of a known user
-| The authenticated user. For a `login`, the name the client signs in with. For the admin tool, `[admin]`. +
-Left out when no user is known: in `token` records, and in requests that need no authentication.
+| The authenticated user. For a `login`, the name the client signs in with. For the admin tool, `[admin]`.
 
 | `targetUser`
 | `user` events, `usersGet`, `usersContains`
@@ -158,7 +153,7 @@ Left out when no user is known: in `token` records, and in requests that need no
 
 | `targetReplica`
 | `register`, `deregister`
-| The replica concerned: its `id`, and its `address` when it is being registered.
+| The replica's `id`, and its `address` when it is being registered.
 
 | `database`
 | Where it applies
@@ -166,15 +161,15 @@ Left out when no user is known: in `token` records, and in requests that need no
 
 | `transactionId`
 | `transaction` and `query` events in a transaction
-| The id of the transaction. All the records of one transaction share it.
+| Shared by all the records of one transaction.
 
 | `operationId`
 | Operations
-| The id of the operation, shared by its `started` and `ended` records.
+| Shared by the two records of one operation.
 
 | `query`
 | `query` events
-| The text of the query, in the first record of the operation. Left out with `audit.query-text: false`.
+| The text of the query, in the first record of the operation.
 
 | `durationMicros`
 | `ended` records
@@ -182,8 +177,8 @@ Left out when no user is known: in `token` records, and in requests that need no
 
 | `error`
 | `ended` records with `"outcome":"failure"`
-| The error: its `code`, and its `message`, which is the error followed by the errors it caused, one per line. The message is left out with `audit.query-text: false`. +
-A request that is refused before it reaches the database, such as a login from an incompatible driver version, has no error code: with `audit.query-text: false`, its record has no `error` at all.
+| The `code` of the error and its `message`: the error followed by the errors it caused, one per line. +
+A request that is refused before it reaches the database, such as a login from an incompatible driver version, has no code.
 |===
 
 === Examples
@@ -195,14 +190,6 @@ A failed login, and an HTTP request with a rejected token:
 {"timestamp":"2026-12-01T13:13:32.283659Z","deploymentId":"my-cluster","replicaId":1,"category":"authentication","event":"login","stage":"started","endpoint":"grpc","clientAddress":"10.0.1.15:54338","user":"ghost","operationId":"5e39aa4e-962a-444a-b186-8a835c13596a"}
 {"timestamp":"2026-12-01T13:13:32.287176Z","deploymentId":"my-cluster","replicaId":1,"category":"authentication","event":"login","stage":"ended","outcome":"failure","endpoint":"grpc","clientAddress":"10.0.1.15:54338","user":"ghost","operationId":"5e39aa4e-962a-444a-b186-8a835c13596a","durationMicros":3517,"error":{"code":"AUT1","message":"[AUT1] Invalid credential supplied.\n[SRV15] Error when authenticating."}}
 {"timestamp":"2026-12-01T13:13:38.526968Z","deploymentId":"my-cluster","replicaId":1,"category":"authentication","event":"token","stage":"ended","outcome":"failure","endpoint":"http","clientAddress":"10.0.1.15:54138","operationId":"4e41dc36-5f01-4cec-8d4d-fb7afcd95572","durationMicros":94,"error":{"code":"AUT3","message":"[AUT3] Invalid token supplied.\n[HSR9] Authentication error."}}
-----
-
-A user's password being changed by `admin`:
-
-[source,json]
-----
-{"timestamp":"2026-12-01T13:09:49.824184Z","deploymentId":"my-cluster","replicaId":1,"category":"user","event":"update","stage":"started","endpoint":"grpc","clientAddress":"10.0.1.15:37372","user":"admin","targetUser":"bob","operationId":"8d0524d1-18af-4fb0-bfe1-4cc2e963bbe8"}
-{"timestamp":"2026-12-01T13:09:50.055906Z","deploymentId":"my-cluster","replicaId":1,"category":"user","event":"update","stage":"ended","outcome":"success","endpoint":"grpc","clientAddress":"10.0.1.15:37372","user":"admin","targetUser":"bob","operationId":"8d0524d1-18af-4fb0-bfe1-4cc2e963bbe8","durationMicros":231722}
 ----
 
 A transaction closed by the end of its gRPC stream, as when a driver closes it:
@@ -235,35 +222,6 @@ include::{page-version}@reference::partial$audit-settings.adoc[tag=output]
 Sizes are written as described in xref:{page-version}@maintenance-operation::typedb-configuration.adoc#_byte_size_format[the size format note].
 At least one output must be enabled while audit logging is enabled.
 
-The section with its default values:
-
-[source,yaml]
-----
-audit:
-    enabled: false
-    exit-on-fail: true
-    sync: false
-    query-text: true
-    inspections: false
-    events:
-        authentication: [login, token]
-        user: [create, delete, update]
-        database: [create, delete, schema, type-schema, import, export]
-        transaction: [open, commit, rollback, close]
-        query: [read, write, schema, analyze]
-        server: [start, stop, register, deregister]
-    output:
-        file:
-            enabled: true
-            directory: "audit"
-            file-size-limit: 50mb
-            archive-grouping: month
-            archives-size-limit: 1gb
-            archives-age-limit-days: 365
-        stdout:
-            enabled: false
-----
-
 [#_selecting_events]
 === Selecting events
 
@@ -273,7 +231,6 @@ audit:
 * An empty list (`[]`) records none of them.
 * Event names are written in kebab-case here, and in camelCase in the records: `type-schema` in the configuration is `typeSchema` in a record.
 * Queries of the `unknown` type are recorded while any of `read`, `write`, or `schema` is.
-* The `inspection` category is not listed: `audit.inspections` switches all of its events together.
 
 For example, to record only logins, user management, the queries that change data or schema, and the server events:
 
@@ -309,35 +266,25 @@ With the file output, the audit directory holds:
 | A lock that keeps two servers from writing to the same directory. Give every server its own audit directory.
 |===
 
-The current file is archived, by renaming it, in two cases:
-
-* before a record would take it over `file-size-limit` (a record is never split between files);
-* at the first record written after the `archive-grouping` period ends. Periods are in UTC, and weeks start on Monday.
-
-Archived files are deleted, oldest first, when they are older than `archives-age-limit-days`, or while their total size exceeds `archives-size-limit`.
-The newest archived file is always kept, and every deletion is reported in the server log.
+The current file is archived by renaming it: before a record would take it over `file-size-limit`, and at the first record after the `archive-grouping` period ends (weeks start on Monday).
 Archived files are not compressed.
+They are deleted, oldest first, according to the two archive limits, which do not count the current file. The newest archived file is always kept.
 
-The limits are applied when the server starts, after each archiving, and at most once an hour while records are written.
-`archives-size-limit` does not count the current file: the directory can take up to `archives-size-limit` plus `file-size-limit`.
-If the current file cannot be archived, the server warns in its log and keeps writing to it, so it can grow past `file-size-limit`.
-
-The audit directory must be outside the data directory (`storage.data-directory`).
-For production use, put it on a volume of its own, so that a full data disk and a full audit disk are separate events.
+For production use, put the audit directory on a volume of its own, so that a full data disk and a full audit disk are separate events.
 
 === Collecting the records
 
 The records are meant to be shipped to a log store as they are written:
 
 * A log shipper that follows `audit.log` loses nothing when the file is archived, as archiving is a rename.
-* In containers, enable `audit.output.stdout` and let the container runtime collect the records. On the standard output, audit records are mixed with the other output of the server: every audit record is a line that starts with `{"timestamp":`.
-* A crash can leave an incomplete record in a file. The server continues after it on a new line when it restarts. Skip the lines that are not valid JSON.
+* In containers, enable `audit.output.stdout` and let the container runtime collect the records. They are mixed with the other output of the server: every audit record is a line that starts with `{"timestamp":`.
+* A crash can leave an incomplete record in a file: skip the lines that are not valid JSON.
 
 [#_monitoring]
 == Monitoring
 
 The xref:{page-version}@maintenance-operation::diagnostics-endpoint.adoc[diagnostics monitoring endpoint] exposes the state of the audit log while audit logging is enabled.
-In the JSON format, the same values are in `extensions.audit`, named in camelCase without the prefix: `recordsTotal`, `recordsLostTotal`, `outputFailuresTotal`, `lateStartsTotal`, `directoryBytes`, and `currentWriteSeconds`.
+In the JSON format, the same values are in `extensions.audit`, named in camelCase without the prefix, for example `recordsLostTotal`.
 
 [cols=".^3,.^1,5"]
 |===
