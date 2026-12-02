@@ -37,6 +37,6 @@ Comparison and migration from TypeDB 2.x to 3.x.
 .xref:{page-version}@reference::typedb-cluster/index.adoc[]
 [.clickable]
 ****
-Replication, failover, and administration of clustered TypeDB.
+Replication, failover, administration, and audit logging of clustered TypeDB.
 ****
 --

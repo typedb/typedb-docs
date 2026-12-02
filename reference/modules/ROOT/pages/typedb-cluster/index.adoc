@@ -76,6 +76,12 @@ Deploy, grow, monitor, and migrate a cluster: replicas and roles, the admin tool
 Cluster-related features of TypeDB drivers: multi-address and translated connections, failover, and server inspection.
 ****
 
+.xref:{page-version}@reference::typedb-cluster/audit-logging.adoc[]
+[.clickable]
+****
+Track user activity on the servers of TypeDB Enterprise: events, record format, configuration, and failure handling.
+****
+
 .xref:{page-version}@tools::console.adoc#_connect_to_a_cluster[TypeDB Console]
 [.clickable]
 ****

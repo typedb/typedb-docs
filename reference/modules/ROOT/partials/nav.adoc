@@ -21,3 +21,4 @@
 * xref:{page-version}@reference::typedb-cluster/index.adoc[]
 ** xref:{page-version}@reference::typedb-cluster/administration.adoc[]
 ** xref:{page-version}@reference::typedb-cluster/drivers.adoc[]
+** xref:{page-version}@reference::typedb-cluster/audit-logging.adoc[]
