@@ -1,9 +1,14 @@
-= Clustered TypeDB
-:description: Clustered TypeDB replicates your data across multiple servers for high availability, with automatic failover and transparent client routing.
-:keywords: typedb, cluster, replication, raft, high availability, failover, primary, secondary, enterprise, cloud
+= TypeDB Enterprise
+:page-aliases: {page-version}@reference::typedb-cluster/index.adoc
+:description: Reference for the features of TypeDB Enterprise: clustering, which replicates your data across multiple servers with automatic failover, and audit logging.
+:keywords: typedb, enterprise, cluster, replication, raft, high availability, failover, primary, secondary, audit logging, cloud
+
+This section covers the features that TypeDB Enterprise adds to TypeDB server: <<_clustering,clustering>> and xref:{page-version}@reference::typedb-enterprise/audit-logging.adoc[audit logging].
+
+[#_clustering]
+== Clustering
 
 TypeDB server runs either as a single independent server or as a member of a *cluster* of replicated servers.
-This section covers everything that is specific to clustered TypeDB.
 
 [NOTE]
 ====
@@ -15,7 +20,7 @@ TypeDB Community Edition runs single-server deployments only.
 On https://cloud.typedb.com[TypeDB Cloud], clusters are deployed and operated for you: the dashboard shows all the connection information you need.
 With xref:{page-version}@home::install/enterprise.adoc[TypeDB Enterprise], you deploy and administer the cluster yourself.
 
-== What's different in a clustered deployment?
+=== What's different in a clustered deployment?
 In a single-server deployment, the data lives on one machine, and clients access it through that one address.
 
 In a clustered deployment, the data is replicated across a group of servers with the https://raft.github.io/raft.pdf[Raft consensus algorithm].
@@ -28,7 +33,7 @@ A change is committed once a majority of the servers have written it, so a clust
 Clients may connect to any server: a request that reaches a secondary is answered with the primary's address, and TypeDB drivers and Console follow it automatically (see <<_client_addresses>>).
 
 [#_client_addresses]
-== How clients reach the replicas
+=== How clients reach the replicas
 
 A TypeDB gRPC driver or Console uses the addresses you give it only for first contact.
 The server it reaches answers with the *advertise address* of every replica (`server.advertise-address`), and from then on the client connects to the replicas, and finds a new primary after a failover, at those advertised addresses.
@@ -60,20 +65,26 @@ There are two ways to achieve this:
 Prefer advertise addresses, and use address translation only when no single address per replica works for every client.
 A load balancer in front of the cluster can serve first contact only: the advertise addresses, or the translation map, must still lead to each replica.
 
-See xref:{page-version}@maintenance-operation::typedb-configuration.adoc#_listen_vs_advertise[Listen vs. advertise addresses] to configure the servers, and xref:{page-version}@reference::typedb-cluster/drivers.adoc#_connecting_to_a_cluster[drivers] or xref:{page-version}@tools::console.adoc#_connect_to_a_cluster[Console] to connect.
+See xref:{page-version}@maintenance-operation::typedb-configuration.adoc#_listen_vs_advertise[Listen vs. advertise addresses] to configure the servers, and xref:{page-version}@reference::typedb-enterprise/connecting-to-clusters.adoc#_connecting_to_a_cluster[drivers] or xref:{page-version}@tools::console.adoc#_connect_to_a_cluster[Console] to connect.
 
 [cols-2]
 --
-.xref:{page-version}@reference::typedb-cluster/administration.adoc[]
+.xref:{page-version}@reference::typedb-enterprise/operating-clusters.adoc[]
 [.clickable]
 ****
 Deploy, grow, monitor, and migrate a cluster: replicas and roles, the admin tool, failover, and migrating a TypeDB CE server into a cluster.
 ****
 
-.xref:{page-version}@reference::typedb-cluster/drivers.adoc[]
+.xref:{page-version}@reference::typedb-enterprise/connecting-to-clusters.adoc[]
 [.clickable]
 ****
-Cluster-related features of TypeDB drivers: multi-address and translated connections, failover, and server inspection.
+Connect TypeDB drivers to a cluster: multi-address and translated connections, failover, and server inspection.
+****
+
+.xref:{page-version}@reference::typedb-enterprise/audit-logging.adoc[]
+[.clickable]
+****
+Track user activity on a server: events, record format, configuration, and monitoring.
 ****
 
 .xref:{page-version}@tools::console.adoc#_connect_to_a_cluster[TypeDB Console]

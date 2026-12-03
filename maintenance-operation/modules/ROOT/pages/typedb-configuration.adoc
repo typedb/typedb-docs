@@ -54,7 +54,7 @@ e.g.,  `--server.listen-address=0.0.0.0:1730`
 == Configuration options
 
 The options below apply to every TypeDB server.
-TypeDB Enterprise servers have additional <<_clustering,clustering options>>.
+TypeDB Enterprise servers have additional <<_clustering,clustering options>> and <<_audit,audit logging options>>.
 
 [#_server]
 === Server
@@ -80,7 +80,7 @@ When the server is reached directly, both can be the same. When the server sits 
 If `advertise-address` is omitted, the server does not report back any address to gRPC/HTTP connections. Then, the clients must not depend on the server's information, using the initial connection address for further communication.
 
 In a cluster, advertise addresses must be set: clients connect to every replica, and to a new primary after a failover, at its advertise address, so a load balancer or proxy only serves their first contact.
-Clients that cannot reach the advertise addresses use address translation instead; see xref:{page-version}@reference::typedb-cluster/index.adoc#_client_addresses[How clients reach the replicas].
+Clients that cannot reach the advertise addresses use address translation instead; see xref:{page-version}@reference::typedb-enterprise/index.adoc#_client_addresses[How clients reach the replicas].
 
 [cols=".^3,5"]
 |===
@@ -213,7 +213,7 @@ See xref:{page-version}@maintenance-operation::diagnostics-endpoint.adoc[Diagnos
 [#_clustering]
 === Clustering (TypeDB Enterprise)
 
-These options exist only in TypeDB Enterprise distributions, where they configure a server as a member of a xref:{page-version}@reference::typedb-cluster/index.adoc[cluster].
+These options exist only in TypeDB Enterprise distributions, where they configure a server as a member of a xref:{page-version}@reference::typedb-enterprise/index.adoc[cluster].
 TypeDB Cloud manages them for you.
 
 A clustered server must be given a replica id, a clustering address, a deployment id, and advertise addresses; the other options are optional.
@@ -255,7 +255,7 @@ typedb server \
 | Allow this server to create a new cluster on its first start. Only replica `1` can do so. Ignored while the server has cluster state; remove it after the first start, so that a server restarted on empty storage does not create a new, separate cluster. Default value: `false`. +
 
 | `initialize.migrate-ce.enabled`
-| Allow this server to migrate an existing TypeDB CE data directory in place into a new cluster (see xref:{page-version}@reference::typedb-cluster/administration.adoc#_migrate_ce[Migrating a TypeDB CE server into a cluster]). Requires `initialize.create-cluster` and replica id `1`. Default value: `false`. +
+| Allow this server to migrate an existing TypeDB CE data directory in place into a new cluster (see xref:{page-version}@reference::typedb-enterprise/operating-clusters.adoc#_migrate_ce[Migrating a TypeDB CE server into a cluster]). Requires `initialize.create-cluster` and replica id `1`. Default value: `false`. +
 
 | `initialize.migrate-ce.retain-ce-backup`
 | Keep the pre-migration copy of the data in `.backup` inside the data directory. When `false`, it is deleted once the migration has been verified. Default value: `true`. +
@@ -278,6 +278,24 @@ typedb server \
 | CA certificate in PEM format that signs the replicas' certificates; every replica verifies its peers against it. Must be supplied if clustering encryption is enabled: without it, the replicas cannot connect to each other. +
 
 |===
+
+[#_audit]
+=== Audit logging (TypeDB Enterprise)
+
+These options exist only in TypeDB Enterprise distributions.
+They configure xref:{page-version}@reference::typedb-enterprise/audit-logging.adoc[audit logging]: a record of the user activity on the server, written as JSON lines to files, to the standard output, or to both.
+Audit logging is disabled by default. For example, it can be enabled with:
+
+[source,bash]
+----
+typedb server --audit.enabled=true
+----
+
+include::{page-version}@reference::partial$audit-settings.adoc[tag=general]
+
+The events of a category are listed by their names, as described in xref:{page-version}@reference::typedb-enterprise/audit-logging.adoc#_selecting_events[Selecting events].
+
+include::{page-version}@reference::partial$audit-settings.adoc[tag=output]
 
 [#_log]
 === Logging

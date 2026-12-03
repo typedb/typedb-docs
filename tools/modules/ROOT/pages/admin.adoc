@@ -4,7 +4,7 @@
 
 `typedb admin` is a CLI tool bundled with every TypeDB distribution.
 It connects to the server's local-only admin endpoint to inspect server status and run administrative commands such as resetting a user's password.
-In TypeDB Enterprise, it also manages the membership of a xref:{page-version}@reference::typedb-cluster/index.adoc[cluster] (see <<_cluster_commands>>).
+In TypeDB Enterprise, it also manages the membership of a xref:{page-version}@reference::typedb-enterprise/index.adoc[cluster] (see <<_cluster_commands>>).
 
 The admin endpoint is a Unix domain socket on Linux and macOS, and a Named Pipe on Windows.
 Access is enforced by the operating system: the socket file is created with mode `0600` (owner-only) on Unix, and the Named Pipe carries a DACL that grants access only to the server's owner, `LOCAL SYSTEM`, and `BUILTIN\Administrators` on Windows.
@@ -105,7 +105,7 @@ The admin tool of a TypeDB Enterprise distribution has three more commands.
 | Remove a replica from the cluster. The removed server stops serving requests but keeps running until you stop it.
 |===
 
-See xref:{page-version}@reference::typedb-cluster/administration.adoc[Administering a cluster] for the procedures these commands are part of.
+See xref:{page-version}@reference::typedb-enterprise/operating-clusters.adoc[Operating clusters] for the procedures these commands are part of.
 
 == Examples
 

@@ -2,7 +2,7 @@
 === Multi-server setup
 
 TypeDB Enterprise can run as a single server, but a highly available, fault-tolerant production setup is a *cluster* of several servers that replicate the data between them.
-At any point in time, one server is the primary and the others are secondaries; see xref:{page-version}@reference::typedb-cluster/index.adoc[Clustered TypeDB] for how a cluster works.
+At any point in time, one server is the primary and the others are secondaries; see xref:{page-version}@reference::typedb-enterprise/index.adoc#_clustering[Clustering] for how a cluster works.
 To tolerate `N` servers failing, a cluster needs `2N + 1` servers.
 This section sets up a 3-server cluster, which tolerates the failure of one server.
 
@@ -98,8 +98,8 @@ id | address       | role      | term | status
 ----
 
 The cluster is ready.
-Connect with xref:{page-version}@tools::console.adoc[TypeDB Console] or a xref:{page-version}@reference::typedb-cluster/drivers.adoc[TypeDB driver] to any of the three addresses; requests are routed to the primary automatically.
-See xref:{page-version}@reference::typedb-cluster/administration.adoc[Administering a cluster] for adding and removing servers later, failover, and migrating an existing TypeDB CE server into a cluster.
+Connect with xref:{page-version}@tools::console.adoc[TypeDB Console] or a xref:{page-version}@reference::typedb-enterprise/connecting-to-clusters.adoc[TypeDB driver] to any of the three addresses; requests are routed to the primary automatically.
+See xref:{page-version}@reference::typedb-enterprise/operating-clusters.adoc[Operating clusters] for adding and removing servers later, failover, and migrating an existing TypeDB CE server into a cluster.
 
 .Clients on a different network
 ====
@@ -120,7 +120,7 @@ For example, the first start of server #1 becomes:
 ----
 
 In this case, ports `1729` and `8000` need to be reachable by clients at the advertised hostnames, while port `1730` only needs to be open between the servers.
-If no single address per server works for all clients, keep the advertise addresses private and let clients use address translation instead; see xref:{page-version}@reference::typedb-cluster/index.adoc#_client_addresses[How clients reach the replicas].
+If no single address per server works for all clients, keep the advertise addresses private and let clients use address translation instead; see xref:{page-version}@reference::typedb-enterprise/index.adoc#_client_addresses[How clients reach the replicas].
 With xref:{page-version}@maintenance-operation::typedb-in-flight-encryption.adoc[TLS] enabled, the HTTP advertise address uses `https://`.
 ====
 

@@ -191,6 +191,10 @@ The difference between the two counters gives failed or in-flight requests; use 
 
 Only errors associated with a specific database are reported here. Error codes correspond to the structured codes emitted in server logs and panic messages.
 
+=== Audit logging (TypeDB Enterprise)
+
+A TypeDB Enterprise server with audit logging enabled also exposes the `audit_*` metrics described in xref:{page-version}@reference::typedb-enterprise/audit-logging.adoc#_monitoring[Audit logging: monitoring].
+
 [#_sensitive_fields]
 == Sensitive fields
 

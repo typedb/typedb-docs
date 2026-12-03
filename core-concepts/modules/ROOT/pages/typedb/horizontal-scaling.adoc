@@ -34,7 +34,7 @@ failure of `N` servers at once; a three-server cluster keeps running with one se
 Interacting with a cluster is very similar to interacting with a single server. The driver can be given the address of one server or of several;
 it discovers the other servers from the cluster, finds the current primary, and routes transactions to it. When the primary changes, the
 driver finds the new one and retries, so your application code for opening and running transactions is the same whether you are connecting
-to a single server or a cluster. See xref:{page-version}@reference::typedb-cluster/drivers.adoc[Drivers in clustered TypeDB] for the details.
+to a single server or a cluster. See xref:{page-version}@reference::typedb-enterprise/connecting-to-clusters.adoc[Connecting to clusters] for the details.
 
 == Consistency and durability
 
