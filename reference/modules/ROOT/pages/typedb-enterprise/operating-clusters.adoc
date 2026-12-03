@@ -1,4 +1,5 @@
-= Administering a cluster
+= Operating clusters
+:page-aliases: {page-version}@reference::typedb-cluster/administration.adoc
 :description: How to deploy, grow, monitor, and migrate a TypeDB Enterprise cluster with the typedb admin tool.
 :keywords: typedb, cluster, administration, admin tool, replica, register, deregister, failover, migration, enterprise
 
@@ -92,7 +93,7 @@ Keep an odd number of voting replicas: a cluster needs a majority of its voters 
 
 When the primary becomes unreachable, the remaining replicas elect a new primary within seconds.
 Every open transaction on the affected replicas is closed, including read transactions, and the client has to open new ones against the new primary.
-TypeDB drivers and Console discover the new primary and retry on their own; see xref:{page-version}@reference::typedb-cluster/drivers.adoc[Drivers in clustered TypeDB].
+TypeDB drivers and Console discover the new primary and retry on their own; see xref:{page-version}@reference::typedb-enterprise/connecting-to-clusters.adoc[Connecting to clusters].
 
 A replica that restarts rejoins automatically and catches up from the primary's log.
 If a replica's storage was lost, deregister it from the primary, remove its data and clustering directories, start it, and register it again with its id and clustering address; it receives the full history from the primary.
@@ -149,7 +150,7 @@ See xref:{page-version}@maintenance-operation::typedb-in-flight-encryption.adoc[
 == Monitoring
 
 The xref:{page-version}@maintenance-operation::diagnostics-endpoint.adoc[diagnostics monitoring endpoint] of every replica exposes `raft_*` metrics (in JSON under `extensions.raft`): the replica's role, term, and last applied log index (`raft_role`, `raft_current_term`, `raft_last_applied_index`), latencies (`raft_apply_duration_seconds`, `raft_log_write_duration_seconds`, `raft_send_message_duration_seconds`), and backpressure (`raft_appends_refused_total`, `raft_apply_pending_bytes`).
-The role and term of every replica are also available to xref:{page-version}@reference::typedb-cluster/drivers.adoc#_inspect_your_cluster[drivers] and xref:{page-version}@tools::console.adoc#_server_level_commands[Console].
+The role and term of every replica are also available to xref:{page-version}@reference::typedb-enterprise/connecting-to-clusters.adoc#_inspect_your_cluster[drivers] and xref:{page-version}@tools::console.adoc#_server_level_commands[Console].
 
 == Getting help
 

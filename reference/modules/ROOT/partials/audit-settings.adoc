@@ -1,0 +1,50 @@
+// tag::general[]
+[cols=".^3,5"]
+|===
+2+^| Audit logging
+| `audit.enabled`
+| Enable audit logging. Default value: `false`. +
+
+| `audit.exit-on-fail`
+| Shut the server down when an audit record cannot be written. With `false`, the server carries on: the records are lost, counted, and warned about in the server log. Default value: `true`. +
+
+| `audit.sync`
+| Write the record of an operation's start to every output, and sync it to disk in the file output, before the operation runs. Default value: `false`. +
+
+| `audit.query-text`
+| Include the text of queries and the messages of errors in the records. With `false`, both are left out and error codes stay. Default value: `true`. +
+
+| `audit.inspections`
+| Record read-only lookups of users, databases, and servers (the `inspection` category). Default value: `false`. +
+
+| `audit.events.<category>`
+| The events to record in a category, as a list. Config file only. Default value: all events of every category. +
+|===
+// end::general[]
+
+// tag::output[]
+[cols=".^3,5"]
+|===
+2+^| Audit logging output
+| `audit.output.file.enabled`
+| Write the records to files in the audit directory. Default value: `true`. +
+
+| `audit.output.file.directory`
+| Path to the audit directory. A relative path in the config file is resolved against the server executable, and on the command line against the working directory. Must be outside `storage.data-directory`. Default value: `audit`, which is `server/audit` in the distribution. +
+
+| `audit.output.file.file-size-limit`
+| Size at which the current file is archived and a new one is started. Default value: `50mb`. +
+
+| `audit.output.file.archive-grouping`
+| Period at the end of which the current file is archived: `day`, `week`, `month`, or `year`, in UTC. Default value: `month`. +
+
+| `audit.output.file.archives-size-limit`
+| Total size of the archived files above which the oldest ones are deleted. Must be at least `file-size-limit`. Leave the value empty in the config file for no limit. Default value: `1gb`. +
+
+| `audit.output.file.archives-age-limit-days`
+| Age in days after which archived files are deleted. Leave the value empty in the config file for no limit. Default value: `365`. +
+
+| `audit.output.stdout.enabled`
+| Write the records to the standard output of the server. Default value: `false`. +
+|===
+// end::output[]

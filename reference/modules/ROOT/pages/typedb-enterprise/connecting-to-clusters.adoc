@@ -1,4 +1,5 @@
-= Drivers in clustered TypeDB
+= Connecting to clusters
+:page-aliases: {page-version}@reference::typedb-cluster/drivers.adoc
 :description: Cluster-specific features in TypeDB drivers: multi-replica connections, address translation, failover, and server inspection.
 :keywords: typedb, cluster, driver, replication, failover, server routing, replicas, primary, secondary
 :test-python: false
@@ -17,7 +18,7 @@ This page covers the gRPC drivers; for HTTP clients, including the TypeScript HT
 == Connecting to a cluster
 
 A driver accepts a single address, several addresses, or an address translation map.
-See xref:{page-version}@reference::typedb-cluster/index.adoc#_client_addresses[How clients reach the replicas] to choose between addresses and translation.
+See xref:{page-version}@reference::typedb-enterprise/index.adoc#_client_addresses[How clients reach the replicas] to choose between addresses and translation.
 
 === Single address
 
@@ -298,4 +299,4 @@ println!("{} {}", version.distribution(), version.version());
 
 - Connect xref:{page-version}@tools::console.adoc#_connect_to_a_cluster[TypeDB Console] to a cluster.
 - See the full driver API references in the xref:{page-version}@reference::typedb-grpc-drivers/index.adoc[gRPC drivers reference].
-- Operate the cluster itself: xref:{page-version}@reference::typedb-cluster/administration.adoc[Administering a cluster].
+- Operate the cluster itself: xref:{page-version}@reference::typedb-enterprise/operating-clusters.adoc[Operating clusters].

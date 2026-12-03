@@ -17,7 +17,7 @@ include::{page-version}@tools::partial$console_connect.adoc[tag=connect]
 [#_connect_to_a_cluster]
 === Connect to a cluster
 
-To connect to a xref:{page-version}@reference::typedb-cluster/index.adoc[TypeDB cluster] (TypeDB Console 3.14.0 or later), pass one or more replica addresses, separated by commas.
+To connect to a xref:{page-version}@reference::typedb-enterprise/index.adoc[TypeDB cluster] (TypeDB Console 3.14.0 or later), pass one or more replica addresses, separated by commas.
 Console routes every command to the primary and follows it through failovers:
 
 [source,console]
@@ -25,7 +25,7 @@ Console routes every command to the primary and follows it through failovers:
 typedb console --address=10.0.0.1:1729,10.0.0.2:1729,10.0.0.3:1729 --username=<username>
 ----
 
-If the replicas' advertise addresses are not reachable from where Console runs, use `--address-translation` instead, with a `<client address>=<advertise address>` pair for every replica (see xref:{page-version}@reference::typedb-cluster/index.adoc#_client_addresses[How clients reach the replicas]):
+If the replicas' advertise addresses are not reachable from where Console runs, use `--address-translation` instead, with a `<client address>=<advertise address>` pair for every replica (see xref:{page-version}@reference::typedb-enterprise/index.adoc#_client_addresses[How clients reach the replicas]):
 
 [source,console]
 ----
