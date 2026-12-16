@@ -38,7 +38,7 @@ Here, `$spouse` is bound to the spouse if `$person` is in a `marriage`.
 Else, `$spouse` is bound to `None`
 
 === insert, update, & delete
-[NOTE]
+[WARNING]
 ====
 `try` blocks in write stages were deprecated in version 3.15 and will be removed in a future release. Use xref:{page-version}@typeql-reference::patterns/if.adoc[if] instead.
 ====
@@ -59,7 +59,7 @@ insert
 If `$person` is in a marriage, the match stage binds `$spouse` and the insert stage adds them to the policy.
 
 === put
-[NOTE]
+[WARNING]
 ====
 `try` blocks in put stages were deprecated in version 3.15 and will be removed in a future release. Use xref:{page-version}@typeql-reference::patterns/if.adoc[if] instead.
 ====
