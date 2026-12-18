@@ -363,7 +363,7 @@ To verify your database setup, run `npm run dev` to start the site locally, then
 
 == Step 8: Deploy to Vercel
 
-. Push the project to GitHub and import it in Vercel, or use the example's https://github.com/sam-butcher/typedb-examples/blob/vercel/vercel/README.md[*Deploy* button].
+. Push the project to GitHub and import it in Vercel, or use the example's https://github.com/typedb/typedb-examples/tree/master/vercel/README.md[*Deploy* button].
 . Under *Settings → Environment Variables*, add `TYPEDB_ADDRESS`, `TYPEDB_USERNAME`, `TYPEDB_PASSWORD` and `TYPEDB_DATABASE`. The Deploy button asks for them when you create the project.
 . If your deployment uses a different cluster or database from your local setup, run `npm run db:setup` against it once from your machine. Vercel builds don't run the setup script.
 . Open the deployment. The example also has `/api/health`, which returns `{"ok":true,"typedb":{…}}` when the app can reach your cluster.

@@ -400,7 +400,7 @@ npx netlify-cli dev --offline   # reads TYPEDB_* from .env.local
 
 == Step 8: Deploy to Netlify
 
-. Push the project to GitHub and import it in Netlify, or use the example's https://github.com/sam-butcher/typedb-examples/blob/netlify/netlify/README.md[*Deploy to Netlify* button]. If you import the whole `typedb-examples` repo, set the *Base directory* to `netlify`.
+. Push the project to GitHub and import it in Netlify, or use the example's https://github.com/typedb/typedb-examples/tree/master/netlify/README.md[*Deploy to Netlify* button]. If you import the whole `typedb-examples` repo, set the *Base directory* to `netlify`.
 . Under *Site configuration → Environment variables*, add `TYPEDB_ADDRESS`, `TYPEDB_USERNAME`, `TYPEDB_PASSWORD` and `TYPEDB_DATABASE`, and mark `TYPEDB_PASSWORD` as containing a secret. The Deploy button asks for them when you create the site.
 . If your deployment uses a different cluster or database from your local setup, run `npm run db:setup` against it once from your machine. Netlify builds don't run the setup script.
 . Open your `*.netlify.app` URL. The example also has `/api/health`, which returns `{"ok":true,"typedb":{…}}` when the app can reach your cluster.
