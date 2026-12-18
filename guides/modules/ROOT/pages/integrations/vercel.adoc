@@ -1,4 +1,6 @@
 = Use TypeDB from Vercel and Next.js
+:description: Query TypeDB Cloud from a Next.js app on Vercel over the HTTP API, reading in server components and writing from server actions.
+:keywords: typedb, vercel, next.js, nextjs, http api, typescript, serverless
 
 This guide shows how to query TypeDB Cloud from a Next.js app deployed on Vercel. You'll connect over TypeDB's HTTP API with the `@typedb/driver-http` package, read data in a Vercel server component, and write it from a Vercel server action.
 
@@ -13,7 +15,7 @@ From the cluster page in TypeDB Cloud, note down:
 - the cluster's **HTTP address**, for example `https://<cluster>.cloud.typedb.com:8000`
 - a **username** and **password**, which you will set after creating the cluster
 
-The finished app is in https://github.com/typedb/typedb-examples/tree/master/vercel[typedb-examples/vercel]. It's a small directory of people and the topics they're interested in. If you want an explanation of the source code, keep reading. Otherwise, to get straight to running the app skip to [Step 7](#step-7:-deploy-typedb).
+The finished app is in https://github.com/typedb/typedb-examples/tree/master/vercel[typedb-examples/vercel]. It's a small directory of people and the topics they're interested in. If you want an explanation of the source code, keep reading. Otherwise, to get straight to running the app skip to <<step-7-deploy-typedb,Step 7>>.
 
 == Step 1: Create the project
 
@@ -36,11 +38,11 @@ TYPEDB_PASSWORD=<your password>
 TYPEDB_DATABASE=vercel_demo
 ----
 
-None of these variables start with `NEXT_PUBLIC_`, so Next.js never sends them to the browser.Keep it that way.
+None of these variables start with `NEXT_PUBLIC_`, so Next.js never sends them to the browser. Keep it that way.
 
 == Step 2: Define the schema
 
-The data model has people, topics, and an `interest` relation that connects them.Save it as `typedb/schema.tql`:
+The data model has people, topics, and an `interest` relation that connects them. Save it as `typedb/schema.tql`:
 
 [source,typeql]
 ----
@@ -64,7 +66,7 @@ relation interest,
   relates subject;
 ----
 
-`@key` makes `name` unique, so TypeDB rejects a second person with the same name.You'll use that to handle duplicates in [Step 5](#step-5-write-from-a-server-action).
+`@key` makes `name` unique, so TypeDB rejects a second person with the same name. You'll use that to handle duplicates in <<step-5-write-from-a-server-action,Step 5>>.
 
 You'll also want some starting data. `typedb/seed.tql` inserts a few people and topics:
 
@@ -142,9 +144,10 @@ export async function read(tql: string, given?: GivenRows): Promise<ConceptDocum
 
 `read` expects `match … fetch` queries. A `fetch` stage returns JSON documents shaped the way you write them, so you can render the results directly.
 
+[#passing-user-input-safely]
 === Passing user input safely
 
-Never build TypeQL by concatenating user input. Declare the inputs in a `given` stage instead and send the values separately as *given rows*:
+Never build TypeQL by concatenating user input. Declare the inputs in a `given` stage instead and send the values separately as _given rows_:
 
 [source,typescript]
 ----
@@ -158,7 +161,10 @@ await read(
 
 Each row is an object keyed by variable name, without the `$`. TypeDB runs the rest of the query once per row.
 
-> **Note:** On TypeDB versions before 3.15, a plain string given value is parsed as a TypeQL literal and is rejected if it contains a double quote. On those versions, send a typed value instead: `{ kind: "value", valueType: "string", value: name }`.
+[NOTE]
+====
+On TypeDB versions before 3.15, a plain string given value is parsed as a TypeQL literal and is rejected if it contains a double quote. On those versions, send a typed value instead: `{ kind: "value", valueType: "string", value: name }`.
+====
 
 === Writing data
 
@@ -239,6 +245,7 @@ The nested `[ match …; fetch …; ]` is a subquery that runs once per person, 
 
 `dynamic = "force-dynamic"` makes Next.js query TypeDB on every request instead of once at build time.
 
+[#step-5-write-from-a-server-action]
 == Step 5: Write from a server action
 
 Server actions run on the server, so a form can call one without an API route of your own. `app/actions.ts` adds a person and links the topics they chose:
@@ -294,7 +301,7 @@ Some things to note:
 - **Duplicates become a form error.** A second person with the same name violates the `@key` constraint, and the server reports error code `CNT9`, which the action turns into a friendly message.
 - **`revalidatePath("/")`** makes Next.js re-render the list so the new person appears.
 
-The form is a small client component that calls the action with `useActionState` and shows any error it returns. See [`app/add-person-form.tsx`](https://github.com/typedb/typedb-examples/blob/master/vercel/app/add-person-form.tsx) in the example.
+The form is a small client component that calls the action with `useActionState` and shows any error it returns. See https://github.com/typedb/typedb-examples/blob/master/vercel/app/add-person-form.tsx[`app/add-person-form.tsx`] in the example.
 
 == Step 6: Set up the database
 
@@ -332,9 +339,10 @@ Add it to `package.json`:
 }
 ----
 
-== Step 7: Deploy TypeDB {#step-7:-deploy-typedb}
+[#step-7-deploy-typedb]
+== Step 7: Deploy TypeDB
 
-For this step, you’ll need a running TypeDB instance (version 3.15 or later). You can run [Community Edition](https://typedb.com/docs/home/install/ce/) for local development, and self-host or launch on [TypeDB Cloud](https://cloud.typedb.com) for the real deployment.
+For this step, you’ll need a running TypeDB instance (version 3.15 or later). You can run xref:{page-version}@home::install/ce.adoc[Community Edition] for local development, and self-host or launch on https://cloud.typedb.com[TypeDB Cloud] for the real deployment.
 
 Once launched you’ll need to run the setup script in order to initialize the schema and load the starter data. Make sure to fill out `.env.local` with the appropriate values for your deployment.
 
@@ -347,18 +355,18 @@ npm run db:setup             # creates the database, applies the schema, loads t
 
 The `db:setup` script is designed to be idempotent:
 
-- It creates the database only if `getDatabase` returns a 404\.
+- It creates the database only if `getDatabase` returns a 404.
 - It applies the schema with a one-shot `"schema"` query and `commit = true`. `define` is idempotent, so applying an unchanged schema again does nothing.
 - It loads the seed data only if there are no people yet.
 
-To verify your database setup, you can run `npm run dev` to run the site locally \- then you can open [http\://localhost:3000](http://localhost:3000) and you should see the seed people and their topics. Add a person, reload the page, and they're still there.
+To verify your database setup, run `npm run dev` to start the site locally, then open http://localhost:3000. You should see the seed people and their topics. Add a person, reload the page, and they're still there.
 
 == Step 8: Deploy to Vercel
 
-1. Push the project to GitHub and import it in Vercel, or use the example's [**Deploy** button](https://github.com/sam-butcher/typedb-examples/blob/vercel/vercel/README.md).
-2. Under **Settings → Environment Variables**, add `TYPEDB_ADDRESS`, `TYPEDB_USERNAME`, `TYPEDB_PASSWORD` and `TYPEDB_DATABASE`. The Deploy button asks for them when you create the project.
-3. If your deployment uses a different cluster or database from your local setup, run `npm run db:setup` against it once from your machine. Vercel builds don't run the setup script.
-4. Open the deployment. The example also has `/api/health`, which returns `{"ok":true,"typedb":{…}}` when the app can reach your cluster.
+. Push the project to GitHub and import it in Vercel, or use the example's https://github.com/typedb/typedb-examples/tree/master/vercel/README.md[*Deploy* button].
+. Under *Settings → Environment Variables*, add `TYPEDB_ADDRESS`, `TYPEDB_USERNAME`, `TYPEDB_PASSWORD` and `TYPEDB_DATABASE`. The Deploy button asks for them when you create the project.
+. If your deployment uses a different cluster or database from your local setup, run `npm run db:setup` against it once from your machine. Vercel builds don't run the setup script.
+. Open the deployment. The example also has `/api/health`, which returns `{"ok":true,"typedb":{…}}` when the app can reach your cluster.
 
 == Production notes
 
@@ -376,7 +384,7 @@ Once you’ve got the app up-and-running, you can work on modifying it or creati
 | Symptom                                                                          | Likely cause
 | `Missing environment variable TYPEDB_…` when deploying through Vercel            | The variable isn't set for this environment. In Vercel, check that it's set for Production *and* Preview.
 | `[SRV3] Database '…' not found` when opening the app                             | The database doesn't exist. Run `npm run db:setup` against this cluster.
-| `[GVN3] An error occured while parsing the provided value` when inserting a user | The server is older than 3.15 and a plain string given value contains a `"`. Upgrade, or send a typed value (see [Passing user input safely](#passing-user-input-safely)).
+| `[GVN3] An error occured while parsing the provided value` when inserting a user | The server is older than 3.15 and a plain string given value contains a `"`. Upgrade, or send a typed value (see <<passing-user-input-safely>>).
 |===
 
 == Next steps

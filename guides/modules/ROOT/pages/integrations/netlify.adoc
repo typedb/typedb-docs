@@ -1,0 +1,465 @@
+= Use TypeDB from Netlify
+:description: Query TypeDB Cloud from Netlify Functions over the HTTP API, and call those functions from a static page.
+:keywords: typedb, netlify, netlify functions, http api, typescript, serverless
+
+This guide shows how to query TypeDB Cloud from a site deployed on Netlify. You'll connect over TypeDB's HTTP API with the `@typedb/driver-http` package from Netlify Functions, and call those functions from a static page. There's no framework and no build step.
+
+== Prerequisites
+
+- Node.js 22 or later
+- A Netlify account
+- A TypeDB Cloud cluster. A free cluster is enough: https://cloud.typedb.com[sign up] and create one.
+
+From the cluster page in TypeDB Cloud, note down:
+
+- the cluster's **HTTP address**, for example `https://<cluster>.cloud.typedb.com:8000`
+- a **username** and **password**, which you will set after creating the cluster
+
+The finished app is in https://github.com/typedb/typedb-examples/tree/master/netlify[typedb-examples/netlify]. It's a small directory of people and the topics they're interested in. If you want an explanation of the source code, keep reading. Otherwise, to get straight to running the app skip to <<step-7-deploy-typedb,Step 7>>.
+
+== Step 1: Create the project
+
+Clone the example, or start an empty project and add the driver, plus the types for Netlify Functions:
+
+[source,sh]
+----
+mkdir typedb-netlify && cd typedb-netlify
+npm init -y
+npm pkg set type=module
+npm install @typedb/driver-http@3.15.0
+npm install -D @netlify/functions tsx typescript @types/node
+----
+
+The project follows Netlify's defaults:
+
+- static files go in `public/`
+- functions go in `netlify/functions/`, one file per function
+
+Netlify bundles the functions itself, so there's nothing to build. Add a `netlify.toml` that says where the static files are:
+
+[source,toml]
+----
+[build]
+  publish = "public"
+----
+
+Put your connection details in `.env.local`:
+
+[source,sh]
+----
+TYPEDB_ADDRESS=https://<cluster>.cloud.typedb.com:8000
+TYPEDB_USERNAME=admin
+TYPEDB_PASSWORD=<your password>
+TYPEDB_DATABASE=netlify_demo
+----
+
+Only the functions read these values. Nothing in `public/` is given them, so they never reach the browser.
+
+== Step 2: Define the schema
+
+The data model has people, topics, and an `interest` relation that connects them. Save it as `typedb/schema.tql`:
+
+[source,typeql]
+----
+#!test[schema]
+define
+
+attribute name, value string;
+attribute created-at, value datetime;
+
+entity person,
+  owns name @key,
+  owns created-at,
+  plays interest:fan;
+
+entity topic,
+  owns name @key,
+  plays interest:subject;
+
+relation interest,
+  relates fan,
+  relates subject;
+----
+
+`@key` makes `name` unique, so TypeDB rejects a second person with the same name. You'll use that to handle duplicates in <<step-5-write-from-a-function,Step 5>>.
+
+You'll also want some starting data. `typedb/seed.tql` inserts a few people and topics:
+
+[source,typeql]
+----
+#!test[write]
+insert
+  $ada isa person, has name "Ada", has created-at 2025-01-10T09:00:00;
+  $compilers isa topic, has name "Compilers";
+  interest (fan: $ada, subject: $compilers);
+  # …
+----
+
+== Step 3: Create the connection module
+
+All TypeDB access goes through one module, `lib/typedb.ts`. The functions and the setup script import it. It creates the driver and wraps the calls the app needs. Keep it outside `netlify/functions/`, because Netlify treats every file in that folder as a function.
+
+[source,typescript]
+----
+import {
+  TypeDBHttpDriver, isApiError, isApiErrorResponse,
+  type ApiResponse, type ConceptDocument, type GivenRows,
+} from "@typedb/driver-http";
+
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing environment variable ${name}.`);
+  return value;
+}
+
+export const database = process.env.TYPEDB_DATABASE || "netlify_demo";
+
+let driver: TypeDBHttpDriver | undefined;
+
+export function getDriver(): TypeDBHttpDriver {
+  driver ??= new TypeDBHttpDriver({
+    username: requireEnv("TYPEDB_USERNAME"),
+    password: requireEnv("TYPEDB_PASSWORD"),
+    addresses: [requireEnv("TYPEDB_ADDRESS")],
+  });
+  return driver;
+}
+
+export function unwrap<T extends {} | null>(res: ApiResponse<T>): T {
+  if (isApiErrorResponse(res)) throw res.err;
+  return res.ok;
+}
+
+export function errorMessage(e: unknown): string {
+  return isApiError(e) || e instanceof Error ? e.message : String(e);
+}
+----
+
+The driver is a module-scope singleton. A warm function instance reuses it along with its token, so each cold start signs in once and later requests don't.
+
+Driver methods don't throw on a server error. They return either `{ ok }` or `{ err, status }`.
+`unwrap` throws the error as it is, an object with a `code` (such as `CNT9`) and a `message`, which makes the rest of the code simpler.
+To handle a specific error, catch it with the driver's `isApiError` and check `e.code`.
+Because the error isn't an `Error`, `errorMessage` reads the message from either kind.
+
+TypeDB Cloud uses publicly trusted TLS certificates, so you don't need any `tls` options.
+
+=== Reading data
+
+The `read` helper runs a query in its own read transaction:
+
+[source,typescript]
+----
+export async function read(tql: string, given?: GivenRows): Promise<ConceptDocument[]> {
+  const res = unwrap(await getDriver().oneShotQuery(tql, false, database, "read", undefined, undefined, given));
+  if (res.answerType !== "conceptDocuments") throw new Error(`Expected a fetch query, got ${res.answerType}`);
+  return res.answers;
+}
+----
+
+`read` expects `match … fetch` queries. A `fetch` stage returns JSON documents shaped the way you write them, so you can render the results directly.
+
+[#passing-user-input-safely]
+=== Passing user input safely
+
+Never build TypeQL by concatenating user input. Declare the inputs in a `given` stage instead and send the values separately as _given rows_:
+
+[source,typescript]
+----
+await read(
+  `given $name: string;
+   match $p isa person, has name == $name;
+   fetch { "name": $p.name };`,
+  [{ name: "Ada" }],
+);
+----
+
+Each row is an object keyed by variable name, without the `$`. TypeDB runs the rest of the query once per row.
+
+[NOTE]
+====
+On TypeDB versions before 3.15, a plain string given value is parsed as a TypeQL literal and is rejected if it contains a double quote. On those versions, send a typed value instead: `{ kind: "value", valueType: "string", value: name }`.
+====
+
+=== Writing data
+
+For writes, the module has two helpers: `write` runs one query and commits it, and `writeAll` runs several queries in one transaction:
+
+[source,typescript]
+----
+export async function write(tql: string, given?: GivenRows) {
+  return unwrap(await getDriver().oneShotQuery(tql, true, database, "write", undefined, undefined, given));
+}
+
+export async function writeAll(steps: { tql: string; given?: GivenRows }[]): Promise<void> {
+  const d = getDriver();
+  const { transactionId } = unwrap(await d.openTransaction(database, "write"));
+  try {
+    for (const { tql, given } of steps) unwrap(await d.query(transactionId, tql, undefined, given));
+    unwrap(await d.commitTransaction(transactionId));
+  } catch (e) {
+    await d.closeTransaction(transactionId);
+    throw e;
+  }
+}
+----
+
+Use `writeAll` when several queries must commit together or not at all. If any query fails, the transaction is closed without committing.
+
+== Step 4: Read from a function
+
+A Netlify Function is a file in `netlify/functions/` whose default export takes a `Request` and returns a `Response`. Its `config` export sets the URL it serves. `netlify/functions/people.mts` returns everyone with their topics:
+
+[source,typescript]
+----
+import type { Config } from "@netlify/functions";
+import { errorMessage, read } from "../../lib/typedb";
+
+export default async (req: Request) => {
+  try {
+    const people = await read(`
+      match $p isa person, has name $n;
+      sort $n;
+      fetch {
+        "name": $n,
+        "topics": [
+          match interest (fan: $p, subject: $t);
+          fetch { "name": $t.name };
+        ]
+      };
+    `);
+    return Response.json({ people });
+  } catch (e) {
+    return Response.json({ error: errorMessage(e) }, { status: 500 });
+  }
+};
+
+export const config: Config = { path: "/api/people", method: ["GET", "POST"] };
+----
+
+The nested `[ match …; fetch …; ]` is a subquery that runs once per person, so each person comes back with their own list of topics in a single round trip:
+
+[source,json]
+----
+[
+  { "name": "Ada", "topics": [{ "name": "Compilers" }, { "name": "Jazz" }] },
+  { "name": "Alan", "topics": [{ "name": "Cryptography" }, { "name": "Graphs" }] }
+]
+----
+
+If the query fails, the function passes TypeDB's error message on. For example, before you've set up the database it returns `[SRV3] Database 'netlify_demo' not found.`
+
+=== Show the data on a page
+
+`public/index.html` is a plain HTML page. Its script, `public/index.js`, calls the function and builds the list:
+
+[source,javascript]
+----
+const res = await fetch("/api/people");
+const body = await res.json();
+if (!res.ok) {
+  document.getElementById("error").textContent = body.error;
+} else {
+  document.getElementById("people").replaceChildren(
+    ...body.people.map((p) => {
+      const li = document.createElement("li");
+      li.textContent = `${p.name}: ${p.topics.map((t) => t.name).join(", ")}`;
+      return li;
+    }),
+  );
+}
+----
+
+Setting `textContent` rather than `innerHTML` means a name like `<script>` shows up as text instead of running.
+
+The example also has a page per person. `netlify/functions/person.mts` serves `/api/people/:name` and reads the name from `context.params`. A rewrite in `netlify.toml` serves `public/person.html` for every `/people/<name>` URL:
+
+[source,toml]
+----
+[[redirects]]
+  from = "/people/*"
+  to = "/person.html"
+  status = 200
+----
+
+[#step-5-write-from-a-function]
+== Step 5: Write from a function
+
+The same function handles `POST /api/people`. It adds a person and links the topics they chose:
+
+[source,typescript]
+----
+import { isApiError } from "@typedb/driver-http";
+import { writeAll } from "../../lib/typedb";
+
+async function addPerson(req: Request): Promise<Response> {
+  const body = await req.json();
+  const name = String(body.name ?? "").trim();
+  const topics: string[] = body.topics ?? [];
+  if (!name) return Response.json({ error: "Name is required." }, { status: 400 });
+
+  const createdAt = new Date().toISOString().replace("Z", ""); // `datetime` has no time zone
+
+  try {
+    await writeAll([
+      {
+        tql: `given $name: string, $at: datetime;
+              insert $p isa person, has name == $name, has created-at == $at;`,
+        given: [{ name, at: createdAt }],
+      },
+      ...(topics.length > 0
+        ? [{
+            tql: `given $name: string, $topic: string;
+                  match $p isa person, has name == $name;
+                        $t isa topic, has name == $topic;
+                  insert interest (fan: $p, subject: $t);`,
+            given: topics.map((topic) => ({ name, topic })),
+          }]
+        : []),
+    ]);
+  } catch (e) {
+    if (isApiError(e) && e.code === "CNT9") return Response.json({ error: `"${name}" already exists.` }, { status: 409 });
+    throw e;
+  }
+  return Response.json({ ok: true }, { status: 201 });
+}
+----
+
+The default export calls it when `req.method === "POST"`. Some things to note:
+
+- **There are two queries in one transaction.** The first inserts the person. The second runs once per chosen topic, with one given row each, and links the person to that topic. `writeAll` commits both or neither, so a failed link never leaves a person without their topics.
+- **The second query is skipped when no topics are chosen.** A query with a `given` stage must be sent at least one row.
+- **Duplicates become a 409.** A second person with the same name violates the `@key` constraint. The server reports error code `CNT9`, which the function turns into a friendly message.
+
+On the page, the form's submit handler posts the name and topics as JSON, shows any `error` it gets back, and reloads the list. See https://github.com/typedb/typedb-examples/blob/master/netlify/public/index.js[`public/index.js`] in the example.
+
+== Step 6: Set up the database
+
+Before the app can run, the database needs to exist, with the schema applied and the seed data loaded. The example's `scripts/setup.ts` does this with the same driver:
+
+[source,typescript]
+----
+import { readFile } from "node:fs/promises";
+import { isApiErrorResponse } from "@typedb/driver-http";
+import { database, getDriver, unwrap, write } from "../lib/typedb";
+
+const driver = getDriver();
+
+const existing = await driver.getDatabase(database);
+if (isApiErrorResponse(existing)) {
+  if (existing.status !== 404) unwrap(existing);
+  unwrap(await driver.createDatabase(database));
+}
+
+const schema = await readFile(new URL("../typedb/schema.tql", import.meta.url), "utf8");
+unwrap(await driver.oneShotQuery(schema, true, database, "schema"));
+
+const anyone = unwrap(await driver.oneShotQuery("match $p isa person; limit 1;", false, database, "read"));
+if (anyone.answerType === "conceptRows" && anyone.answers.length === 0) {
+  await write(await readFile(new URL("../typedb/seed.tql", import.meta.url), "utf8"));
+}
+----
+
+Add it to `package.json`:
+
+[source,json]
+----
+"scripts": {
+  "db:setup": "tsx --env-file-if-exists=.env.local scripts/setup.ts"
+}
+----
+
+[#step-7-deploy-typedb]
+== Step 7: Deploy TypeDB
+
+For this step, you'll need a running TypeDB instance (version 3.15 or later). You can run xref:{page-version}@home::install/ce.adoc[Community Edition] for local development, and self-host or launch on https://cloud.typedb.com[TypeDB Cloud] for the real deployment.
+
+Once launched you'll need to run the setup script in order to initialize the schema and load the starter data. Make sure to fill out `.env.local` with the appropriate values for your deployment.
+
+[source,sh]
+----
+cp .env.example .env.local   # fill in the four TYPEDB_* values
+npm i
+npm run db:setup             # creates the database, applies the schema, loads the seed data
+----
+
+The `db:setup` script is designed to be idempotent:
+
+- It creates the database only if `getDatabase` returns a 404.
+- It applies the schema with a one-shot `"schema"` query and `commit = true`. `define` is idempotent, so applying an unchanged schema again does nothing.
+- It loads the seed data only if there are no people yet.
+
+To verify your database setup, run the site locally with the Netlify CLI:
+
+[source,sh]
+----
+npx netlify-cli dev --offline   # reads TYPEDB_* from .env.local
+----
+
+`netlify dev` serves `public/`, runs the functions and applies `netlify.toml` the same way Netlify does. Open http://localhost:8888. You should see the seed people and their topics. Add a person, reload the page, and they're still there.
+
+== Step 8: Deploy to Netlify
+
+. Push the project to GitHub and import it in Netlify, or use the example's https://github.com/typedb/typedb-examples/tree/master/netlify/README.md[*Deploy to Netlify* button]. If you import the whole `typedb-examples` repo, set the *Base directory* to `netlify`.
+. Under *Site configuration → Environment variables*, add `TYPEDB_ADDRESS`, `TYPEDB_USERNAME`, `TYPEDB_PASSWORD` and `TYPEDB_DATABASE`, and mark `TYPEDB_PASSWORD` as containing a secret. The Deploy button asks for them when you create the site.
+. If your deployment uses a different cluster or database from your local setup, run `npm run db:setup` against it once from your machine. Netlify builds don't run the setup script.
+. Open your `*.netlify.app` URL. The example also has `/api/health`, which returns `{"ok":true,"typedb":{…}}` when the app can reach your cluster.
+
+== Production notes
+
+Once you've got the app up-and-running, you can work on modifying it or creating your own app using Netlify and TypeDB. Make sure to keep these notes in mind to keep your app secure and performant.
+
+- **Keep TypeDB access in functions.** To prevent credentials from being leaked to clients, query TypeDB only from Netlify Functions. Files in `public/` are sent to the browser as they are, so they should only call your `/api/*` endpoints.
+- **Set environment variables in Netlify, not `netlify.toml`.** Values in `netlify.toml` reach the build but not the functions. Use the Netlify UI, the CLI (`netlify env:set`) or the Deploy button. If your plan supports scoped variables, include the *Functions* scope.
+- **Prefer one-shot queries.** One-shot queries keep each transaction inside a single HTTP call, which fits functions well. Use an explicit transaction, as in `writeAll`, only when several queries must commit together.
+- **Choose a region.** Netlify Functions run in a single region. Set it under the site's Functions settings, and place it as close to your TypeDB cluster as possible. Each query is an HTTPS round trip, so distance adds directly to latency.
+
+== Troubleshooting
+
+[options="header"]
+|===
+| Symptom | Likely cause
+| `Missing environment variable TYPEDB_…` on the deployed site
+| The variable isn't set where your functions can read it. Set it in the Netlify UI rather than `netlify.toml`, and include the Functions scope if your plan has scopes. Redeploy after changing it.
+| "Page not found" on every URL
+| Netlify didn't find `public/`. If you imported the whole `typedb-examples` repo, set the *Base directory* to `netlify`, and clear any publish directory or build command set in the UI.
+| `[SRV3] Database '…' not found` when opening the site
+| The database doesn't exist. Run `npm run db:setup` against this cluster.
+| `[GVN3] An error occured while parsing the provided value` when inserting a user
+| The server is older than 3.15 and a plain string given value contains a `"`. Upgrade, or send a typed value (see <<passing-user-input-safely>>).
+|===
+
+== Next steps
+
+[cols-2]
+--
+.xref:{page-version}@typeql-reference::index.adoc[TypeQL reference]
+[.clickable]
+****
+Learn more TypeQL, including pipelines, `fetch`, and `given`
+****
+
+.xref:{page-version}@reference::typedb-http-api.adoc[TypeDB HTTP API reference]
+[.clickable]
+****
+See every endpoint the driver wraps
+****
+
+.xref:{page-version}@reference::typedb-http-drivers/typescript.adoc[TypeScript HTTP driver reference]
+[.clickable]
+****
+See the full documentation for the TypeScript HTTP driver
+****
+
+.https://docs.netlify.com/build/functions/overview/[Netlify Functions]
+[.clickable]
+****
+Read more about Netlify Functions, including routing with `config.path`
+****
+
+.xref:{page-version}@tools::mcp-server.adoc[TypeDB MCP server]
+[.clickable]
+****
+Let an AI assistant query the same database
+****
+--
