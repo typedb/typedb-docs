@@ -39,4 +39,10 @@ Persist AI agent state and long-term memory with the TypeDB plugin for LangGraph
 ****
 Access TypeDB from a Next.js app deployed on Vercel
 ****
+
+.xref:{page-version}@guides::integrations/netlify.adoc[]
+[.clickable]
+****
+Access TypeDB from Netlify Functions and a static site
+****
 --
